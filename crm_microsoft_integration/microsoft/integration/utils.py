@@ -17,6 +17,21 @@ def prepare_headers(headers=None, auth=True):
     return headers
 
 
+def _parse_response(res):
+    response = None
+    if res.text:
+        response = res.json()
+
+    try:
+        res.raise_for_status()
+    except Exception as e:
+        if response and response.get and response.get("error_description"):
+            frappe.throw(response.get("error_description"))
+        raise e
+
+    return response
+
+
 def make_get_request(
     base_uri, endpoint, auth=True, params=None, headers=None, url=None
 ):
@@ -25,10 +40,8 @@ def make_get_request(
     res = requests.get(
         f"{url if url else base_uri + endpoint}", params=params, headers=headers
     )
-    res.raise_for_status()
 
-    if res.text:
-        return res.json()
+    return _parse_response(res)
 
 
 def make_post_request(
@@ -43,10 +56,8 @@ def make_post_request(
         data=data,
         json=json,
     )
-    res.raise_for_status()
 
-    if res.text:
-        return res.json()
+    return _parse_response(res)
 
 
 def make_patch_request(
@@ -61,10 +72,8 @@ def make_patch_request(
         data=data,
         json=json,
     )
-    res.raise_for_status()
 
-    if res.text:
-        return res.json()
+    return _parse_response(res)
 
 
 def make_delete_request(
@@ -79,10 +88,8 @@ def make_delete_request(
         data=data,
         json=json,
     )
-    res.raise_for_status()
 
-    if res.text:
-        return res
+    return _parse_response(res)
 
 
 def get_redirect_uri():
