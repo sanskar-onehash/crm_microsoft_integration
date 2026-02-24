@@ -28,15 +28,21 @@ def get_access_token(generate=False):
         "scope": config.MI_AUTH_SCOPE,
     }
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    data = utils.make_post_request(
-        config.MI_BASE_URI,
-        f"/{client_credentials['tenant_id']}{config.MI_ACESS_TOKEN_ENDPOINT}",
-        auth=False,
-        data=payload,
-        headers=headers,
-    )
-    service.set_access_token(
-        data["token_type"], data["access_token"], data["expires_in"]
-    )
+    try:
+        data = utils.make_post_request(
+            config.MI_BASE_URI,
+            f"/{client_credentials['tenant_id']}{config.MI_ACESS_TOKEN_ENDPOINT}",
+            auth=False,
+            data=payload,
+            headers=headers,
+        )
+        service.set_access_token(
+            data["token_type"], data["access_token"], data["expires_in"]
+        )
 
-    return f"{data['token_type']} {data['access_token']}"
+        return f"{data['token_type']} {data['access_token']}"
+    except Exception as e:
+        frappe.log_error(
+            "Error retrieving Azure access token. Verify Client ID and Secret in Microsoft Settings are correct and not expired (on Azure App Registrations)"
+        )
+        raise e
