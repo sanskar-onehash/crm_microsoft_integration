@@ -38,7 +38,29 @@ def _sync_ms_users():
             SYNC_MS_USER_PRGRESS_ID,
             {"progress": idx + 1, "total": total, "title": "Syncing Microsoft Users"},
         )
-        existing_user = frappe.db.exists("Microsoft User", {"id": ms_user.get("id")})
+        microsoft_id = ms_user.get("id")
+        principal_name = ms_user.get("principal_name")
+        existing_user = frappe.db.exists("Microsoft User", {"id": microsoft_id})
+        existing_principal = frappe.db.exists(
+            "Microsoft User", {"principal_name": principal_name}
+        )
+
+        if not existing_user and existing_principal:
+            frappe.rename_doc(
+                "Microsoft User", existing_principal, microsoft_id, force=True
+            )
+            existing_user = microsoft_id
+            existing_principal = microsoft_id
+
+        if existing_user and existing_principal and existing_user != existing_principal:
+            frappe.log_error(
+                title="Microsoft user sync skipped conflicting user",
+                message=(
+                    f"Microsoft ID {microsoft_id} belongs to {existing_user}, but "
+                    f"principal name {principal_name} belongs to {existing_principal}."
+                ),
+            )
+            continue
 
         user_doc = None
         has_updated = False
