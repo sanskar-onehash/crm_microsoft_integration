@@ -68,11 +68,6 @@ def outlook_event_from_event_doc(event_doc, organizer_doc=None, calendar_doc=Non
         "isAllDay": bool(event_doc.all_day),
         "isOnlineMeeting": bool(is_online_meeting),
         "onlineMeetingProvider": ("teamsForBusiness" if is_online_meeting else None),
-        "onlineMeeting": {
-            "joinUrl": (
-                event_doc.custom_outlook_meeting_link if is_online_meeting else None
-            )
-        },
         "location": {
             "displayName": event_doc.custom_outlook_location,
             "locationType": "default",
