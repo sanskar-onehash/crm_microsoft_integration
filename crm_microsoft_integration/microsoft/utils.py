@@ -1,4 +1,5 @@
 import frappe
+import frappe.model
 from frappe import utils
 from frappe.query_builder.functions import IfNull
 from pypika import Order
@@ -180,6 +181,9 @@ def get_events(
 
 
 def get_slots(start, end):
+    if not frappe.has_permission("Outlook Event Slot", "read"):
+        return []
+
     Slot = frappe.qb.DocType("Outlook Event Slot")
     Slot_Proposals = frappe.qb.DocType("Outlook Slot Proposals")
     slots = (
@@ -187,6 +191,7 @@ def get_slots(start, end):
         .join(Slot_Proposals)
         .on(Slot.name == Slot_Proposals.parent)
         .select(
+            Slot.name.as_("slot_name"),
             IfNull(Slot.color, DEFAULT_SLOT_COLOR).as_("color"),
             Slot.all_day,
             Slot.description,
@@ -199,14 +204,39 @@ def get_slots(start, end):
             Slot_Proposals.starts_on,
         )
         .where(
-            (Slot_Proposals.starts_on >= start)
-            & (Slot_Proposals.ends_on <= end)
+            (Slot_Proposals.starts_on <= end)
+            & (Slot_Proposals.ends_on >= start)
             & (Slot.status != "Confirmed")
             & (Slot.docstatus != 2)
         )
     ).run(as_dict=True)
 
-    return slots
+    if not slots:
+        return []
+
+    visible_names = set(
+        frappe.get_list(
+            "Outlook Event Slot",
+            filters={"name": ["in", [slot.slot_name for slot in slots]]},
+            pluck="name",
+            limit_page_length=0,
+        )
+    )
+    permitted_fields = set(
+        frappe.model.get_permitted_fields("Outlook Event Slot", permission_type="read")
+    )
+    result = []
+    for slot in slots:
+        if slot.slot_name not in visible_names:
+            continue
+        for fieldname in ("color", "all_day", "description", "owner", "repeat_this_event",
+                          "repeat_on", "repeat_till", "subject"):
+            if fieldname not in permitted_fields and fieldname != "owner":
+                slot.pop(fieldname, None)
+        slot.pop("slot_name", None)
+        result.append(slot)
+
+    return result
 
 
 def _get_event_wise_metadata(events):
